@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Custom Survivordle</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green:   #538d4e;
+      --yellow:  #b59f3b;
+      --gray:    #3a3a3c;
+      --bg:      #111111;
+      --surface: #1c1c1c;
+      --surface2: #272727;
+      --border:  #3a3a3a;
+      --text:    #ffffff;
+      --muted:   #888888;
+      --gold:    #f0c040;
+      --gold-dk: #5a3800;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ─────────────────────────────────── */
+    header {
+      background: linear-gradient(160deg, #1c0a00 0%, #2e1500 100%);
+      border-bottom: 2px solid #5c3200;
+      padding: 14px 20px;
+      text-align: center;
+    }
+    .header-title {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+    .header-sub {
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 3px;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── Layout ──────────────────────────────────── */
+    .container {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 20px 14px 40px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 10px;
+    }
+
+    /* ── Inputs ──────────────────────────────────── */
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    .ac-wrap {
+      position: relative;
+      flex: 1;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.95rem;
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="text"]:focus   { border-color: var(--gold); }
+    input[type="text"]:disabled { opacity: 0.38; cursor: not-allowed; }
+
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 2px);
+      left: 0; right: 0;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      max-height: 216px;
+      overflow-y: auto;
+      z-index: 100;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+    }
+    .dropdown.hidden { display: none; }
+
+    .dd-item {
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #2e2e2e;
+    }
+    .dd-item:last-child { border-bottom: none; }
+    .dd-item:hover, .dd-item.active { background: #333; }
+
+    .dd-tag {
+      color: var(--muted);
+      font-size: 0.73rem;
+      background: #333;
+      padding: 2px 7px;
+      border-radius: 10px;
+      white-space: nowrap;
+      margin-left: 8px;
+    }
+    .dd-item.active .dd-tag { background: #444; }
+
+    /* ── Buttons ─────────────────────────────────── */
+    .btn {
+      background: var(--gold-dk);
+      border: 1px solid #8b5e00;
+      border-radius: 6px;
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 9px 16px;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: #7a4a00; }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-green {
+      background: var(--green);
+      border-color: #3a6d35;
+    }
+    .btn-green:hover:not(:disabled) { background: #67a861; }
+
+    /* ── Answer status ───────────────────────────── */
+    .answer-status {
+      margin-top: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-height: 22px;
+    }
+    .answer-status.set { color: #4ade80; }
+
+    .status-link {
+      color: var(--muted);
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 0.78rem;
+    }
+    .status-bold { font-weight: 700; color: var(--text); }
+
+    /* ── Guess counter ───────────────────────────── */
+    .guess-counter {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: right;
+      margin-bottom: 10px;
+      min-height: 18px;
+    }
+
+    /* ── Board ───────────────────────────────────── */
+    .board-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: 175px repeat(6, 1fr);
+      gap: 4px;
+      min-width: 580px;
+    }
+
+    .cell {
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 3px;
+      min-height: 52px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.77rem;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .cell.header {
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.63rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      min-height: 26px;
+      padding: 4px;
+    }
+
+    .cell.name-cell {
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 0.8rem;
+      text-align: left;
+      padding: 7px 10px;
+      align-items: flex-start;
+    }
+
+    .cell.green  { background: var(--green);  color: #fff; }
+    .cell.yellow { background: var(--yellow); color: #fff; }
+    .cell.gray   { background: var(--gray);   color: #ccc; }
+
+    .cell-arrow {
+      font-size: 0.7rem;
+      margin-top: 1px;
+      opacity: 0.85;
+    }
+
+    .tribe-dot {
+      display: block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-bottom: 3px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+
+    /* ── Modal ───────────────────────────────────── */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+      padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 28px 22px;
+      text-align: center;
+      max-width: 380px;
+      width: 100%;
+    }
+
+    .modal-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .modal-title.win  { color: #4ade80; }
+    .modal-title.lose { color: #f87171; }
+
+    .modal-body {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+    .modal-body strong { color: var(--text); }
+
+    .modal-btns {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    /* ── Scrollbar ───────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-title">Custom Survivordle</div>
+  <div class="header-sub">Set a contestant as the answer, then pass the screen and play!</div>
+</header>
+
+<div class="container">
+
+  <!-- Set Answer Panel -->
+  <div class="panel">
+    <div class="panel-label">Host — Set the Answer</div>
+    <div class="input-row">
+      <div class="ac-wrap">
+        <input type="text" id="answer-input" placeholder="Search contestants by name..." autocomplete="off" spellcheck="false">
+        <div class="dropdown hidden" id="answer-dd"></div>
+      </div>
+      <button class="btn" id="set-btn">Set Answer</button>
+    </div>
+    <div class="answer-status" id="answer-status">No answer set.</div>
+  </div>
+
+  <!-- Game Panel -->
+  <div class="panel">
+    <div class="panel-label">Game</div>
+    <div class="input-row" style="margin-bottom:12px">
+      <div class="ac-wrap">
+        <input type="text" id="guess-input" placeholder="Type a contestant name to guess..." autocomplete="off" spellcheck="false" disabled>
+        <div class="dropdown hidden" id="guess-dd"></div>
+      </div>
+      <button class="btn btn-green" id="guess-btn" disabled>Guess</button>
+    </div>
+    <div class="guess-counter" id="guess-counter"></div>
+
+    <div class="board-scroll">
+      <div class="board-grid" id="board">
+        <div class="cell header">Contestant</div>
+        <div class="cell header">Season</div>
+        <div class="cell header">Gender</div>
+        <div class="cell header">Tribe</div>
+        <div class="cell header">Returnee</div>
+        <div class="cell header">Age</div>
+        <div class="cell header">Placement</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Win/Lose Modal -->
+<div class="overlay hidden" id="overlay">
+  <div class="modal">
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-body"  id="modal-body"></div>
+    <div class="modal-btns">
+      <button class="btn"       id="modal-close">Close</button>
+      <button class="btn btn-green" id="modal-new">New Game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────────
+let contestants  = [];
+let answer       = null;
+let guesses      = [];
+let gameOver     = false;
+let revealed     = false;
+const MAX        = 8;
+
+// ── Tribe → hex ────────────────────────────────────────────────────────────────
+const TRIBE_HEX = {
+  Red:'#e74c3c', Blue:'#3498db', Green:'#27ae60', Yellow:'#f1c40f',
+  Orange:'#e67e22', Purple:'#9b59b6', Black:'#666', White:'#c0c0c0',
+  Teal:'#1abc9c', Magenta:'#d81b60', Maroon:'#8b0000', Coral:'#ff7043',
+  Cyan:'#00bcd4', Pink:'#f06292', Brown:'#8d6e63', Gray:'#757575',
+  Navy:'#1a237e', Lime:'#8bc34a', Gold:'#ffc107', Olive:'#827717',
+};
+
+// ── Load data ──────────────────────────────────────────────────────────────────
+fetch('contestants.json')
+  .then(r => r.json())
+  .then(data => { contestants = data; })
+  .catch(() => {
+    document.getElementById('answer-status').textContent = 'Error: could not load contestants data.';
+  });
+
+// ── Autocomplete factory ───────────────────────────────────────────────────────
+function makeAC(inputId, ddId, onPick) {
+  const inp  = document.getElementById(inputId);
+  const dd   = document.getElementById(ddId);
+  let matches = [];
+  let cursor  = -1;
+
+  function render() {
+    if (!matches.length) { dd.classList.add('hidden'); return; }
+    dd.innerHTML = matches.map((c, i) =>
+      `<div class="dd-item" data-i="${i}">
+         <span>${c.name}</span>
+         <span class="dd-tag">S${c.season}</span>
+       </div>`
+    ).join('');
+    dd.classList.remove('hidden');
+    dd.querySelectorAll('.dd-item').forEach(el => {
+      el.addEventListener('mousedown', e => { e.preventDefault(); pick(+el.dataset.i); });
+    });
+  }
+
+  function hl() {
+    dd.querySelectorAll('.dd-item').forEach((el, i) => el.classList.toggle('active', i === cursor));
+    if (cursor >= 0) dd.querySelectorAll('.dd-item')[cursor]?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function pick(i) {
+    inp.value = matches[i].name;
+    dd.classList.add('hidden');
+    cursor = -1;
+    onPick(matches[i]);
+  }
+
+  inp.addEventListener('input', () => {
+    const q = inp.value.trim().toLowerCase();
+    if (!q) { dd.classList.add('hidden'); matches = []; return; }
+    matches = contestants.filter(c => c.name.toLowerCase().includes(q)).slice(0, 10);
+    cursor  = -1;
+    render();
+  });
+
+  inp.addEventListener('keydown', e => {
+    const open = !dd.classList.contains('hidden');
+    if (e.key === 'ArrowDown')  { if (!open) return; e.preventDefault(); cursor = Math.min(cursor+1, matches.length-1); hl(); }
+    else if (e.key === 'ArrowUp') { if (!open) return; e.preventDefault(); cursor = Math.max(cursor-1, 0); hl(); }
+    else if (e.key === 'Enter') {
+      if (open) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (cursor >= 0) pick(cursor); else dd.classList.add('hidden');
+      }
+    }
+    else if (e.key === 'Escape') { dd.classList.add('hidden'); }
+  });
+
+  inp.addEventListener('blur', () => setTimeout(() => dd.classList.add('hidden'), 200));
+
+  return {
+    clear() { inp.value = ''; matches = []; cursor = -1; dd.classList.add('hidden'); }
+  };
+}
+
+// ── Answer panel ───────────────────────────────────────────────────────────────
+let pickedAnswer = null;
+const ansAC = makeAC('answer-input', 'answer-dd', c => { pickedAnswer = c; });
+
+function doSetAnswer() {
+  if (!pickedAnswer) {
+    const v = document.getElementById('answer-input').value.trim().toLowerCase();
+    pickedAnswer = contestants.find(c => c.name.toLowerCase() === v) || null;
+  }
+  if (!pickedAnswer) { alert('Please select a contestant from the dropdown list.'); return; }
+
+  answer   = pickedAnswer;
+  guesses  = [];
+  gameOver = false;
+  revealed = false;
+
+  clearBoard();
+  updateStatus();
+  updateCounter();
+
+  const gi = document.getElementById('guess-input');
+  gi.disabled = false;
+  gi.focus();
+  document.getElementById('guess-btn').disabled = false;
+  document.getElementById('overlay').classList.add('hidden');
+
+  ansAC.clear();
+  pickedAnswer = null;
+}
+
+document.getElementById('set-btn').addEventListener('click', doSetAnswer);
+document.getElementById('answer-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('answer-dd').classList.contains('hidden')) doSetAnswer();
+});
+
+function updateStatus() {
+  const el = document.getElementById('answer-status');
+  if (!answer) { el.className = 'answer-status'; el.textContent = 'No answer set.'; return; }
+  el.className = 'answer-status set';
+  if (revealed) {
+    el.innerHTML = `Answer: <span class="status-bold">${answer.name}</span> &mdash; ${answer.seasonNameFull}
+      &nbsp;<span class="status-link" id="tog">hide</span>`;
+  } else {
+    el.innerHTML = `Answer is set! &nbsp;<span class="status-link" id="tog">reveal</span>`;
+  }
+  document.getElementById('tog').addEventListener('click', () => { revealed = !revealed; updateStatus(); });
+}
+
+// ── Guess panel ────────────────────────────────────────────────────────────────
+let pickedGuess = null;
+makeAC('guess-input', 'guess-dd', c => { pickedGuess = c; });
+
+function doGuess() {
+  if (gameOver || !answer) return;
+  if (!pickedGuess) {
+    const v = document.getElementById('guess-input').value.trim().toLowerCase();
+    pickedGuess = contestants.find(c => c.name.toLowerCase() === v) || null;
+  }
+  if (!pickedGuess) { alert('Please select a contestant from the dropdown list.'); return; }
+  if (guesses.some(g => g.id === pickedGuess.id)) { alert('You already guessed that contestant!'); return; }
+
+  const g = pickedGuess;
+  guesses.push(g);
+  renderRow(g);
+  updateCounter();
+
+  document.getElementById('guess-input').value = '';
+  pickedGuess = null;
+
+  if (g.id === answer.id) { gameOver = true; showModal(true); return; }
+  if (guesses.length >= MAX) { gameOver = true; showModal(false); }
+}
+
+document.getElementById('guess-btn').addEventListener('click', doGuess);
+document.getElementById('guess-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doGuess();
+});
+
+// ── Evaluation ─────────────────────────────────────────────────────────────────
+function numCell(gv, av, range) {
+  if (gv == null || av == null) return { status:'gray', value:'?' };
+  if (gv === av) return { status:'green', value:gv };
+  return { status: Math.abs(gv - av) <= range ? 'yellow' : 'gray', value:gv, arrow: av > gv ? '↑' : '↓' };
+}
+
+function exactCell(gv, av, label) {
+  return { status: gv === av ? 'green' : 'gray', value: label != null ? label : gv };
+}
+
+function evaluate(g) {
+  return [
+    numCell(g.season, answer.season, 2),
+    exactCell(g.gender, answer.gender, g.gender === 'Male' ? 'M' : 'F'),
+    { ...exactCell(g.startingTribe, answer.startingTribe), tribeColor: g.tribe_color, value: g.startingTribe },
+    exactCell(!!g.returnee, !!answer.returnee, g.returnee ? 'Yes' : 'No'),
+    numCell(g.age, answer.age, 5),
+    numCell(g.placement, answer.placement, 5),
+  ];
+}
+
+// ── Rendering ──────────────────────────────────────────────────────────────────
+function renderRow(g) {
+  const board = document.getElementById('board');
+
+  const name = document.createElement('div');
+  name.className = 'cell name-cell';
+  name.textContent = g.name;
+  board.appendChild(name);
+
+  evaluate(g).forEach((r, i) => {
+    const cell = document.createElement('div');
+    cell.className = `cell ${r.status}`;
+
+    // Tribe color dot (index 2)
+    if (i === 2 && r.tribeColor) {
+      const dot = document.createElement('span');
+      dot.className = 'tribe-dot';
+      dot.style.background = TRIBE_HEX[r.tribeColor] || '#777';
+      cell.appendChild(dot);
+    }
+
+    const val = document.createElement('span');
+    val.textContent = r.value;
+    cell.appendChild(val);
+
+    if (r.arrow) {
+      const arr = document.createElement('span');
+      arr.className = 'cell-arrow';
+      arr.textContent = r.arrow;
+      cell.appendChild(arr);
+    }
+
+    board.appendChild(cell);
+  });
+}
+
+function clearBoard() {
+  const board = document.getElementById('board');
+  // keep the 7 header cells, remove everything after
+  while (board.children.length > 7) board.removeChild(board.lastChild);
+}
+
+function updateCounter() {
+  const el = document.getElementById('guess-counter');
+  el.textContent = answer ? `${guesses.length} / ${MAX} guesses` : '';
+}
+
+// ── Modal ──────────────────────────────────────────────────────────────────────
+function showModal(won) {
+  const overlay = document.getElementById('overlay');
+  const title   = document.getElementById('modal-title');
+  const body    = document.getElementById('modal-body');
+  overlay.classList.remove('hidden');
+
+  if (won) {
+    title.className = 'modal-title win';
+    title.textContent = 'Correct!';
+    body.innerHTML = `<strong>${answer.name}</strong> from <strong>${answer.seasonNameFull}</strong> was the answer!<br>
+      Guessed in ${guesses.length}&thinsp;/&thinsp;${MAX}.`;
+  } else {
+    title.className = 'modal-title lose';
+    title.textContent = 'Game Over';
+    body.innerHTML = `The answer was <strong>${answer.name}</strong><br>from <strong>${answer.seasonNameFull}</strong>.`;
+  }
+}
+
+document.getElementById('modal-close').addEventListener('click', () =>
+  document.getElementById('overlay').classList.add('hidden')
+);
+document.getElementById('modal-new').addEventListener('click', () => {
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('answer-input').focus();
+});
+</script>
+</body>
+</html>
